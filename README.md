@@ -1,132 +1,70 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Báo cáo Session 7: Swagger và kiểm thử NestJS
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Project `swagger-upload-pagination` thực hành tài liệu API, unit test, E2E test, GitHub Actions, Testcontainers và mutation testing.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
-
-## Description
-
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
+## Cài đặt và chạy
 
 ```bash
-$ npm install
+npm install
+npm run start:dev
 ```
 
-## Compile and run the project
+Mở Swagger UI tại `http://localhost:3000/api`.
+
+## Bài 1: Swagger cho phân trang và upload
+
+`@ApiQuery` mô tả tham số `page` và `limit` của `GET /demo/products`. `@ApiConsumes` và `@ApiBody` mô tả file dạng multipart cho `POST /demo/upload`, giúp chọn file trong Swagger UI. API upload chỉ trả thông tin file, chưa lưu file vào ổ đĩa.
+
+![Swagger upload file](img/Screenshot%202026-12-08%20%28bai-1%29.png)
+
+## Bài 2: Unit test trường hợp ngoại lệ
+
+Test của `UsersService.create()` mock repository trả lỗi trùng email PostgreSQL `23505`, sau đó kiểm tra service ném `ConflictException`.
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+npm test -- src/users/users.service.spec.ts
 ```
 
-## Run tests
+![Unit test ngoại lệ](img/2Screenshot%202026-12-08%20%28bai-2%29.png)
+
+## Bài 3: E2E test kết hợp JWT
+
+Test gọi `POST /auth/login` lấy access token, sau đó gắn Bearer Token vào `GET /users/profile`. Một test khác kiểm tra truy cập không có token bị từ chối.
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npm run test:e2e -- test/users.e2e-spec.ts
 ```
 
-## Deployment
+![E2E test authentication](img/2Screenshot%202026-12-08%20%28bai-3%29.png)
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## Bài 4: GitHub Actions
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+Workflow `.github/workflows/ci.yml` cài thư viện và chạy unit test khi push lên `main` hoặc mở pull request vào `main`. Ảnh ghi nhận workflow của commit trước chạy thành công.
+
+![GitHub Actions thành công](img/2Screenshot%202026-12-08%20%28bai-4%29.png)
+
+Workflow hiện chỉ chạy `npm run test`, không bao gồm E2E hoặc mutation test.
+
+## Bài 5: E2E test với Testcontainers
+
+File `test/users-db.e2e-spec.ts` tạo container PostgreSQL trong `beforeAll`, kết nối NestJS qua repository dùng database thật và đóng các tài nguyên trong `afterAll`. Controller và repository được thiết lập riêng cho test; ứng dụng chính vẫn dùng repository giả lập.
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+npm run test:e2e -- test/users-db.e2e-spec.ts
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+Cần Docker Engine hoạt động. Lần kiểm tra được chia sẻ trước đó chưa chạy thành công do Docker/WSL chưa sẵn sàng; chưa có ảnh PASS cho bài này. Cần chạy lại sau khi Docker hoạt động và bổ sung ảnh kết quả.
 
-## Observability
+## Bài 6: Mutation testing với Stryker
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
+Stryker sử dụng Vitest và tạo mutation trên `src/users/users.service.ts`:
 
 ```bash
-$ npx @nestjs/observe link
+npx stryker run
 ```
 
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
+Ảnh kết quả ghi nhận mutation score **52,38%**, với **11 killed** và **10 survived**. Các mutation còn sống là gợi ý để xem xét bổ sung test; không phải mọi mutation sống đều chắc chắn có ý nghĩa về hành vi.
 
-Or do it by hand:
+![Kết quả mutation testing](img/2Screenshot%202026-12-08%20%28bai-6%29.png)
 
-```bash
-$ npm install @nestjs/observe
-```
-
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Sau khi chạy, báo cáo HTML có thể mở tại `reports/mutation/mutation.html` trên máy.
